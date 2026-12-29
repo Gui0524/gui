@@ -171,7 +171,7 @@
         storage: document.getElementById('storageNote')
       };
 
-      const isGamePage = location.pathname === '/play';
+      const isGitHubPages = location.hostname.endsWith('.github.io'), appPath = location.pathname.split('/').filter(Boolean)[0], appBasePath = isGitHubPages && appPath ? `/${appPath}/` : '/', isGamePage = location.pathname === '/play' || (isGitHubPages && new URLSearchParams(location.search).get('play') === '1'); document.querySelector('.back-link').href = appBasePath;
       const requestedVariety = new URLSearchParams(location.search).get('variety');
       let selected = varieties[requestedVariety] ? requestedVariety : 'fuji';
       let history = [];
@@ -795,7 +795,7 @@
         button.addEventListener('click',() => {
           selected=button.dataset.variety;
           try { localStorage.setItem(varietyKey,selected); } catch (error) { showStorageMessage('本地存储不可用；选择的品种不会被记住。'); }
-          location.href='/play?variety='+encodeURIComponent(selected);
+          location.href = isGitHubPages ? `${appBasePath}?play=1&variety=${encodeURIComponent(selected)}` : '/play?variety='+encodeURIComponent(selected);
         });
       });
       canvas.addEventListener('pointerdown',event => {
