@@ -122,10 +122,10 @@
           <span class="knife-cue" aria-hidden="true">🔪</span><span class="touch-cue" id="touchCue" aria-hidden="true">↓</span>
           <span class="touch-hint" id="touchHint">长按旋转 · 向下拖动进给</span>
         </div>
-        <div class="actions" id="actions">
-          <button class="primary-button" id="stageButton" type="button">开始削切</button>
+        <div class="actions" id="actions" hidden>
+          <button class="primary-button" id="stageButton" type="button">完成削切</button>
         </div>
-        <p class="status-message" id="statusMessage" aria-live="polite">每圈推进至少 0.1 cm；按住不动旋转会切断果肉。</p>
+        <p class="status-message" id="statusMessage" aria-live="polite">长按并向下拖动即可开始削切；每圈进给至少 0.1 cm。</p>
         <div class="result-card" id="resultCard" aria-live="polite"><strong id="resultTitle"></strong><span id="resultDetails"></span></div>
         <p class="storage-note" id="storageNote"></p>
       </article>
@@ -161,7 +161,7 @@
         turns: document.getElementById('turnCount'),
         heading: document.getElementById('stageHeading'),
         description: document.getElementById('stageDescription'),
-        button: document.getElementById('stageButton'),
+        actions: document.getElementById('actions'), button: document.getElementById('stageButton'),
         status: document.getElementById('statusMessage'),
         result: document.getElementById('resultCard'),
         resultTitle: document.getElementById('resultTitle'),
@@ -593,14 +593,14 @@
       }
 
       function updateStageUI() {
-        setStageClasses();
+        setStageClasses(); elements.actions.hidden=stage==='cut'&&!cuttingStarted&&!failed;
         if (stage==='cut') {
           elements.heading.textContent=failed?'果肉断开了':cuttingStarted?'慢慢下刀，切出连续螺旋':'准备削苹果';
           elements.description.textContent=failed?'切片太薄或只转不进给，重新开始再试一次。':'按住并向下移动，刀刃只会继续下行。';
           elements.touchHint.textContent=failed?'本局已结束':'长按旋转 · 向下拖动进给';
-          elements.button.textContent=failed?'重新开始':cuttingStarted?'完成削切':'开始削切';
+          elements.button.textContent=failed?'重新开始':'完成削切';
           elements.button.disabled=holding;
-          elements.button.onclick=failed?resetRound:cuttingStarted?finishGame:startCutting;
+          elements.button.onclick=failed?resetRound:finishGame;
         } else {
           elements.heading.textContent='你的苹果旋风完成啦！';
           elements.description.textContent='拖动旋转查看成品 · 滚轮或双指捏合缩放';
@@ -691,7 +691,7 @@
         productScale=1;
         elements.result.classList.remove('show');
         elements.status.classList.remove('error');
-        elements.status.textContent='每圈推进至少 0.1 cm；按住不动旋转会切断果肉。';
+        elements.status.textContent='长按并向下拖动即可开始削切；每圈进给至少 0.1 cm。';
         updateScore();
         updateStageUI();
       }
@@ -703,14 +703,14 @@
       }
 
       function startCuttingPointer(event) {
-        if (!cuttingStarted||stage!=='cut'||failed||holding||event.isPrimary===false||event.button!==undefined&&event.button!==0) return;
+        if (stage!=='cut'||failed||holding||event.isPrimary===false||event.button!==undefined&&event.button!==0) return; if (!cuttingStarted) startCutting();
         event.preventDefault();
         holding=true;
         activePointer=event.pointerId;
         previousY=event.clientY;
         lastFrameAt=performance.now();
         stillSinceFeed=0;
-        orchard.classList.add('holding');
+        orchard.classList.add('holding'); updateStageUI();
         updateTouchCue(event);
         gameFrame=requestAnimationFrame(gameLoop);
       }
