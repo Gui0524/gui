@@ -219,7 +219,7 @@
         return [radius * lobes * Math.cos(angle), y * 1.12, radius * lobes * Math.sin(angle)];
       }
 
-      function createGridMesh(rows, columns, pointAt) {
+      function appleSurfacePoint(point, offset) { let low = 0, high = 1; for (let i = 0; i < 12; i++) { const middle = (low + high) / 2; if (applePoint(middle, 0)[1] > point[1]) low = middle; else high = middle; } const t = (low + high) / 2, angle = Math.atan2(point[2], point[0]); const surface = applePoint(t, angle); const normal = normalize([surface[0], 0.12 * (0.5 - t), surface[2]]); return [surface[0] + normal[0] * offset, surface[1] + normal[1] * offset, surface[2] + normal[2] * offset]; } function createGridMesh(rows, columns, pointAt) {
         const positions = [];
         const normals = [];
         const indices = [];
@@ -298,12 +298,12 @@
         return result;
       }
 
-      function perspective(fov, aspect, near, far) {
-        const f = 1 / Math.tan(fov / 2);
+      function orthographic(height, aspect, near, far) {
+        const width = height * aspect;
         return new Float32Array([
-          f/aspect,0,0,0, 0,f,0,0,
-          0,0,(far+near)/(near-far),-1,
-          0,0,(2*far*near)/(near-far),0
+          2/width,0,0,0, 0,2/height,0,0,
+          0,0,-2/(far-near),0,
+          0,0,-(far+near)/(far-near),1
         ]);
       }
 
@@ -427,7 +427,7 @@
           gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
         }
 
-        function drawRibbon(points,normals,width,color,spin,tilt,scale,raise=0,offset=[0,0,0]) {
+        function drawRibbon(points,normals,width,color,spin,tilt,scale,raise=0,offset=[0,0,0],surfaceOffset=null) {
           if (points.length < 2) return;
           const positions=[], vertexNormals=[], indices=[];
           for (let i=0;i<points.length;i++) {
@@ -440,7 +440,7 @@
               tangent[0]*normal[1]-tangent[1]*normal[0]
             ]);
             for (const sign of [-1,1]) {
-              positions.push(points[i][0]+normal[0]*raise+side[0]*width*sign,points[i][1]+normal[1]*raise+side[1]*width*sign,points[i][2]+normal[2]*raise+side[2]*width*sign);
+              const point=[points[i][0]+normal[0]*raise+side[0]*width*sign,points[i][1]+normal[1]*raise+side[1]*width*sign,points[i][2]+normal[2]*raise+side[2]*width*sign]; const vertex=surfaceOffset===null?point:appleSurfacePoint(point,surfaceOffset); positions.push(vertex[0]+offset[0],vertex[1]+offset[1],vertex[2]+offset[2]);
               vertexNormals.push(...normal);
             }
             if (i<points.length-1) { const a=i*2; indices.push(a,a+1,a+2,a+1,a+3,a+2); }
@@ -464,17 +464,17 @@
           gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
         }
 
-        function drawAppleRibbon(progress,turns,color,width,spin,tilt,scale,radialOffset,drop=0) {
+        function drawAppleRibbon(progress,turns,color,width,spin,tilt,scale,radialOffset,drop=0,exposeFlesh=false) {
           if (progress<=0) return;
           const segments=Math.min(640,Math.max(20,Math.ceil(progress*190+turns*100)));
           const points=[],normals=[];
           for (let i=0;i<=segments;i++) {
             const ratio=i/segments, t=0.035+progress*ratio*0.93, angle=turns*ratio*Math.PI*2;
             const point=applePoint(t,angle), normal=normalize([point[0],0.12*(0.5-t),point[2]]);
-            points.push([point[0]+normal[0]*radialOffset,point[1]+normal[1]*radialOffset,point[2]+normal[2]*radialOffset]);
+            points.push(exposeFlesh?point:[point[0]+normal[0]*radialOffset,point[1]+normal[1]*radialOffset,point[2]+normal[2]*radialOffset]);
             normals.push(normal);
           }
-          drawRibbon(points,normals,width,color,spin,tilt,scale,0,[0,-drop*1.4,0]);
+          drawRibbon(points,normals,width,color,spin,tilt,scale,0,[0,-drop*1.4,0],exposeFlesh?radialOffset:null);
         }
 
         function drawFinishedRibbon(turns,color,width,spin,tilt,scale,raise) {
@@ -498,7 +498,7 @@
           gl.clearColor(0,0,0,0);
           gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
           gl.useProgram(program);
-          const projection=perspective(Math.PI*40/180,target.width/target.height,0.1,30);
+          const projection=orthographic(3.05,target.width/target.height,0.1,30);
           const view=new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,-4.4,1]);
           gl.uniformMatrix4fv(uniforms.matrix,false,multiply(projection,view));
           const spin=state.stage==='product'?state.yaw:state.spin*Math.PI/180;
@@ -511,9 +511,9 @@
             drawMesh(leaf,hexColor('#73964f'),spin,tilt,scale,0,[0,-state.fall*1.4,0]);
             drawMesh(skewer,hexColor('#ad7948'),spin,tilt,scale);
             if (state.depth>0) {
-              drawAppleRibbon(state.depth/maxDepthCm,turns,hexColor('#984e38'),0.078,spin,tilt,scale,0.045,state.fall);
-              drawAppleRibbon(state.depth/maxDepthCm,turns,peelColor,0.063,spin,tilt,scale,0.055,state.fall);
-              drawAppleRibbon(state.depth/maxDepthCm,turns,hexColor('#fff0d7'),0.034,spin,tilt,scale,0.061,state.fall);
+              drawAppleRibbon(state.depth/maxDepthCm,turns,hexColor('#fff4e5'),0.2,spin,tilt,scale,0.012,state.fall,true);
+              drawAppleRibbon(state.depth/maxDepthCm,turns,hexColor('#984e38'),0.07,spin,tilt,scale,0.055,state.fall);
+              drawAppleRibbon(state.depth/maxDepthCm,turns,peelColor,0.055,spin,tilt,scale,0.067,state.fall);
             }
             if (state.stage==='cut') {
               const bladeY=1.02-2.02*(state.depth/maxDepthCm);
